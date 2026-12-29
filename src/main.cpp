@@ -4,9 +4,9 @@
 #include <WebServer.h>
 
 WebServer server(80);
-uint8_t AC_IN[6] = {13, 12, 14, 27, 26, 25};
-uint8_t AC_LED[6] = {33, 32, 35, 34, 22, 23};
-uint8_t AC_OUT[6]={15, 2, 4, 5, 18, 19};
+uint8_t AC_IN[6] = {33,32,35,34,39,36};
+uint8_t AC_LED[6] = {13,14,26,25,4,16};
+uint8_t AC_OUT[6]={17,18,19,21,22,23};
 const char* AC_Name[6] = {"AC1","AC2","AC3","AC4","AC5","AC6"
 };
 
@@ -26,6 +26,7 @@ unsigned long PreviousMillis=0;
 void WiFi_init()
 {
   WiFi.begin(ssid, password);
+  delay(10000);
   Serial.println("Connecting to WiFi");
   while(WiFi.status() != WL_CONNECTED) {
     delay(500);
@@ -173,8 +174,8 @@ void handleToggle()
     return;
   }
   uint8_t id = value.toInt();
-  AC_State[id] = ~AC_State[id];
-  Cur_State = ~Pre_State;
+  AC_State[id] = !AC_State[id];
+  Cur_State = !Pre_State;
   server.send(200, "text/plain", "OK");
 }
 
@@ -189,6 +190,10 @@ void setupWebPage()
 void AC_Permission()
 {
   getLocalTime(&timeinfo); 
+  Serial.print("Current Time: ");
+  Serial.print(timeinfo.tm_hour);
+  Serial.print(":");
+  Serial.println(timeinfo.tm_min);
   if((timeinfo.tm_hour == 11 && timeinfo.tm_min >= 0 && timeinfo.tm_min <= 15)||
   (timeinfo.tm_hour == 13) ||
   (timeinfo.tm_hour == 16 && timeinfo.tm_min >= 0 && timeinfo.tm_min <= 15)||
@@ -207,7 +212,7 @@ void Relay_OFF()
 {
   for(uint8_t i=0;i<6;i++)
     AC_State[i]=0;
-  Cur_State=~Pre_State;
+  Cur_State=!Pre_State;
 }
 
 void isINPUT()
@@ -218,14 +223,14 @@ void isINPUT()
     {
       if(AC_Permit)
       {
-        AC_State[i]=~AC_State[i];
-        Cur_State=~Pre_State;
+        AC_State[i]=!AC_State[i];
+        Cur_State=!Pre_State;
       }
       else if(AC_Ext)
       {
         AC_ON_TIME[i]=millis();
-        AC_Ext_State[i]=~AC_Ext_State[i];
-        Cur_State=~Pre_State;
+        AC_Ext_State[i]=!AC_Ext_State[i];
+        Cur_State=!Pre_State;
       }
     }
   }
@@ -253,7 +258,7 @@ void setup()
   Serial.begin(115200);
   for(uint8_t i=0;i<6;i++)
   {
-    pinMode(AC_IN[i],INPUT_PULLDOWN);
+    pinMode(AC_IN[i],INPUT);
     pinMode(AC_LED[i],OUTPUT);
     pinMode(AC_OUT[i],OUTPUT);
   }
@@ -266,11 +271,15 @@ void setup()
 
 void loop() 
 {
-  if (!getLocalTime(&timeinfo))
+  if(!getLocalTime(&timeinfo))
+  {
+    Serial.println("Time not available");
+    delay(1000);
     return;
+  }
   while(WiFi.status() != WL_CONNECTED)
     WiFi_init();
-  if(millis()-PreviousMillis>=86400)
+  if(millis()-PreviousMillis>=86400000UL)
   {
     configTime(19800, 0, "pool.ntp.org");
     PreviousMillis=millis();
@@ -284,10 +293,10 @@ void loop()
   {
     for(uint8_t i=0;i<6;i++)
     {
-      if((AC_Ext_State[i]==1)&&(millis()-AC_ON_TIME[i]>=7200))
+      if((AC_Ext_State[i]==1)&&(millis()-AC_ON_TIME[i]>=7200000UL))
       {
         AC_Ext_State[i]=0;
-        Cur_State=~Pre_State;
+        Cur_State=!Pre_State;
       }  
     }
   }
